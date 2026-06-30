@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B E-commerce Platform</title>
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+    <!-- Socket.io -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/views.css">
+</head>
+<body>
+    <!-- Loading State -->
+    <div id="loading-screen">
+        <div class="loading-spinner"></div>
+        <p>Loading B2B Platform...</p>
+    </div>
+
+    <!-- Application Container -->
+    <div id="app-container" style="display: none;">
+        <!-- Navigation -->
+        <nav id="main-nav" style="display: none;">
+            <div class="nav-brand">
+                <h1>B2B Portal</h1>
+            </div>
+            <div class="nav-menu">
+                <a href="#dashboard" class="nav-link">Dashboard</a>
+                <a href="#orders" class="nav-link">Orders</a>
+                <a href="#products" class="nav-link">Products</a>
+                <a href="#customers" class="nav-link admin-only">Customers</a>
+                <a href="#" id="logout-link" class="nav-link">Logout</a>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main id="main-content">
+            <!-- Content loaded dynamically by views -->
+        </main>
+
+        <!-- Notification Container -->
+        <div id="notification-container"></div>
+
+        <!-- Modal Container -->
+        <div id="modal-container"></div>
+    </div>
+
+    <!-- Core Application Scripts -->
+    <script src="/js/utils/constants.js"></script>
+    <script src="/js/utils/formatters.js"></script>
+    <script src="/js/utils/validators.js"></script>
+    <script src="/js/utils/helpers.js"></script>
+
+    <script src="/js/core/event-bus.js"></script>
+    <script src="/js/core/state-manager.js"></script>
+    <script src="/js/core/auth-manager.js"></script>
+    <script src="/js/core/api-client.js"></script>
+    <script src="/js/core/socket-client.js"></script>
+    <script src="/js/core/router.js"></script>
+
+    <script src="/js/components/base/notification.js"></script>
+    <script src="/js/components/base/modal.js"></script>
+    <script src="/js/components/base/table.js"></script>
+    <script src="/js/components/base/form.js"></script>
+
+    <script src="/js/components/orders/order-form.js"></script>
+    <script src="/js/components/orders/order-detail.js"></script>
+    <script src="/js/components/products/product-form.js"></script>
+    <script src="/js/components/products/product-detail.js"></script>
+    <script src="/js/components/customers/customer-form.js"></script>
+    <script src="/js/components/customers/customer-detail.js"></script>
+
+    <script src="/js/views/auth.js"></script>
+    <script src="/js/views/dashboard.js"></script>
+    <script src="/js/views/orders.js"></script>
+    <script src="/js/views/products.js"></script>
+    <script src="/js/views/customers.js"></script>
+
+    <script src="/js/app.js"></script>
+
+    <script>
+        // Initialize application when DOM is ready
+        $(document).ready(function() {
+            const app = new B2BApplication();
+            window.app = app; // Make app globally available
+            window.apiClient = app.apiClient; // Expose for components (DataTable, etc.)
+
+            app.init().catch(error => {
+                console.error('Application initialization failed:', error);
+                $('#loading-screen').html(`
+                    <div class="error-state">
+                        <h2>Application Error</h2>
+                        <p>Failed to initialize the application. Please refresh the page.</p>
+                        <button onclick="location.reload()">Refresh</button>
+                    </div>
+                `);
+            });
+
+            // Setup logout handler
+            $('#logout-link').on('click', async function(e) {
+                e.preventDefault();
+
+                if (app.authManager) {
+                    try {
+                        await app.authManager.logout();
+                    } catch (error) {
+                        console.error('Logout error:', error);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
