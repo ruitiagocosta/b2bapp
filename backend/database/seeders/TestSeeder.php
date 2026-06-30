@@ -39,24 +39,28 @@ class TestSeeder extends Seeder
             'active' => true,
         ]);
 
-        // Create admin user
-        User::create([
-            'name' => 'Admin User',
-            'email' => 'admin@example.com',
-            'password' => bcrypt('password'),
-            'role' => 'admin',
-            'active' => true,
-        ]);
+        // Create admin user (use firstOrCreate to avoid duplicates with CustomerSeeder)
+        User::firstOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name' => 'Admin User',
+                'password' => bcrypt('password'),
+                'role' => 'admin',
+                'active' => true,
+            ]
+        );
 
-        // Create customer user
-        User::create([
-            'customer_id' => $customer->id,
-            'name' => 'Customer User',
-            'email' => 'customer@example.com',
-            'password' => bcrypt('password'),
-            'role' => 'customer',
-            'active' => true,
-        ]);
+        // Create customer user (use firstOrCreate to avoid duplicates with CustomerSeeder)
+        User::firstOrCreate(
+            ['email' => 'customer@example.com'],
+            [
+                'name' => 'Customer User',
+                'password' => bcrypt('password'),
+                'role' => 'customer',
+                'active' => true,
+                'customer_id' => $customer->id,
+            ]
+        );
 
         // Create some test products
         Product::create([
