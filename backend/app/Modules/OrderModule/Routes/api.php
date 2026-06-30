@@ -16,6 +16,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('orders/statistics', [OrderController::class, 'statistics']);
     Route::get('orders/workflow', [OrderController::class, 'workflow']);
     Route::get('orders/{id}', [OrderController::class, 'show']);
+    Route::put('orders/{id}', [OrderController::class, 'update']);
 
     // Customer-only order actions
     Route::middleware('customer')->group(function () {

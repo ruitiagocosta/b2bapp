@@ -98,11 +98,13 @@ class OrderFormComponent {
     async loadCustomers() {
         try {
             const response = await this.options.apiClient.get('/customers');
-            const customers = response.data || [];
+            // API returns a paginated object: response.data is { current_page, data: [...], ... }
+            const customers = response.data?.data || response.data || [];
             const $select = $('#order-customer');
             $select.html('<option value="">Select a customer...</option>');
             customers.forEach(c => {
-                $select.append(`<option value="${c.id}">${this.escapeHTML(c.company_name)}</option>`);
+                const label = c.company_name || c.name || c.company || '';
+                $select.append(`<option value="${c.id}">${this.escapeHTML(label)}</option>`);
             });
             if (this._pendingCustomerId) {
                 $select.val(this._pendingCustomerId);

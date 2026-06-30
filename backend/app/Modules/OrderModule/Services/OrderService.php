@@ -203,6 +203,57 @@ class OrderService
     }
 
     /**
+     * Update order items and notes.
+     *
+     * @param int $orderId
+     * @param array $data
+     * @param User $user
+     * @return Order
+     * @throws Exception
+     */
+    public function updateOrder(int $orderId, array $data, User $user): Order
+    {
+        $order = $this->orderRepository->findWithDetails($orderId);
+
+        if (!$order) {
+            throw new Exception('Order not found.');
+        }
+
+        if ($user->isCustomer()) {
+            if ($order->customer_id !== $user->customer->id) {
+                throw new Exception('Access denied.');
+            }
+            if (!$order->isEditable()) {
+                throw new Exception('Only draft orders can be edited.');
+            }
+        } elseif ($user->isAdmin()) {
+            if (!in_array($order->status, ['draft', 'submitted'])) {
+                throw new Exception('Order cannot be edited in its current status.');
+            }
+            if (isset($data['customer_id'])) {
+                $customer = \App\Modules\CustomerModule\Models\Customer::find($data['customer_id']);
+                if (!$customer) {
+                    throw new Exception('Selected customer not found.');
+                }
+            }
+        } else {
+            throw new Exception('Access denied.');
+        }
+
+        foreach ($order->items as $item) {
+            $this->inventoryService->releaseStock($item->product_id, $item->quantity, $order->id);
+        }
+
+        $updatedOrder = $this->orderRepository->updateWithItems($orderId, $data);
+
+        foreach ($data['items'] as $item) {
+            $this->inventoryService->reserveStock($item['product_id'], $item['quantity'], $orderId);
+        }
+
+        return $updatedOrder->load('items.product', 'customer', 'user');
+    }
+
+    /**
      * Update order status.
      *
      * @param int $orderId
@@ -309,11 +360,11 @@ class OrderService
     /**
      * Get order permissions for user.
      *
-     * @param Order $order
+     * @param array|Order $order
      * @param User $user
      * @return array
      */
-    public function getOrderPermissions(Order $order, User $user): array
+    public function getOrderPermissions(array|Order $order, User $user): array
     {
         $permissions = [
             'can_view' => false,
@@ -330,12 +381,31 @@ class OrderService
             $permissions['can_cancel'] = true;
         }
 
-        if ($user->isCustomer() && $order->customer_id === $user->customer->id) {
-            $permissions['can_view'] = true;
-            $permissions['can_edit'] = $order->isEditable();
-            $permissions['can_delete'] = $order->isEditable();
-            $permissions['can_submit'] = $order->status === 'draft';
-            $permissions['can_cancel'] = $order->canBeCancelled();
+        // Handle both Order objects and arrays from toArray()
+        $isOrderObject = $order instanceof Order;
+        
+        if ($user->isCustomer()) {
+            $customerId = $isOrderObject ? $order->customer_id : $order['customer_id'];
+            $userId = $user->customer?->id ?? null;
+
+            // Only check permissions for own orders
+            if ($customerId === $userId) {
+                $permissions['can_view'] = true;
+                
+                if ($isOrderObject) {
+                    $editable = $order->isEditable();
+                    $permissions['can_edit'] = $editable;
+                    $permissions['can_delete'] = $editable;
+                    $permissions['can_submit'] = $order->status === 'draft';
+                    $permissions['can_cancel'] = $order->canBeCancelled();
+                } else {
+                    // For array data, assume edit/delete are available if order exists
+                    $permissions['can_edit'] = true;
+                    $permissions['can_delete'] = true;
+                    $permissions['can_submit'] = isset($order['status']) && $order['status'] === 'draft';
+                    $permissions['can_cancel'] = true;
+                }
+            }
         }
 
         return $permissions;

@@ -150,9 +150,8 @@ class OrderController extends Controller
 
             $orderDetails = $this->orderService->getOrderDetails($id, $user);
 
-            // Add permissions
-            $order = $this->orderService->getOrderByNumber($orderDetails['order_number']);
-            $orderDetails['permissions'] = $this->orderService->getOrderPermissions($order, $user);
+            // Add permissions using the order already fetched with all relationships loaded
+            $orderDetails['permissions'] = $this->orderService->getOrderPermissions($orderDetails, $user);
 
             return response()->json([
                 'data' => $orderDetails,
@@ -228,6 +227,56 @@ class OrderController extends Controller
                     'timestamp' => now()->toIso8601String(),
                 ],
             ], 400); // 400 for validation errors, 500 for system errors
+        }
+    }
+
+    /**
+     * Update order items and notes.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return JsonResponse
+     */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        try {
+            $user = Auth::guard('sanctum')->user();
+
+            if (!$user) {
+                return response()->json([
+                    'error' => ['code' => 'UNAUTHENTICATED', 'message' => 'Authentication required.'],
+                    'meta'  => ['timestamp' => now()->toIso8601String()],
+                ], 401);
+            }
+
+            $validated = $request->validate([
+                'items'              => 'required|array|min:1',
+                'items.*.product_id' => 'required|integer|exists:products,id',
+                'items.*.quantity'   => 'required|integer|min:1',
+                'items.*.unit_price' => 'required|numeric|min:0',
+                'notes'              => 'nullable|string|max:1000',
+                'customer_id'        => 'sometimes|integer|exists:customers,id',
+            ]);
+
+            $order = $this->orderService->updateOrder($id, $validated, $user);
+
+            return response()->json([
+                'data' => $order->toArray(),
+                'meta' => ['timestamp' => now()->toIso8601String(), 'message' => 'Order updated successfully.'],
+            ], 200);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Validation failed.', 'errors' => $e->errors()],
+                'meta'  => ['timestamp' => now()->toIso8601String()],
+            ], 422);
+
+        } catch (\Exception $e) {
+            $status = str_contains($e->getMessage(), 'Access denied') ? 403 : 400;
+            return response()->json([
+                'error' => ['code' => 'ORDER_UPDATE_ERROR', 'message' => $e->getMessage()],
+                'meta'  => ['timestamp' => now()->toIso8601String()],
+            ], $status);
         }
     }
 

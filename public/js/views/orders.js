@@ -156,6 +156,10 @@ class OrdersView {
                     </div>
                     <h2>Edit Order ${this.escapeHTML(order.order_number || '')}</h2>
                     <div class="order-form-container" id="order-edit-form-container">
+                        <div class="form-group">
+                            <label>Status</label>
+                            <div class="field-value">${formatStatusBadge(order.status)}</div>
+                        </div>
                         ${isAdmin ? `
                         <div class="form-group" id="admin-customer-group">
                             <label for="order-customer">Customer <span style="color:red">*</span></label>

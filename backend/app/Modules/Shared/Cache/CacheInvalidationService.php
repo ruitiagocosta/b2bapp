@@ -79,6 +79,7 @@ class CacheInvalidationService
     {
         // Invalidate individual order cache
         $this->cacheService->forget("order:{$orderId}");
+        $this->cacheService->forget("order:{$orderId}:details");
 
         // Invalidate order listings
         $this->cacheService->forgetPattern("orders:list*");

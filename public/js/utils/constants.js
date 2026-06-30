@@ -12,7 +12,7 @@ const API_ENDPOINTS = {
         LOGIN: '/auth/login',
         LOGOUT: '/auth/logout',
         REFRESH: '/auth/refresh',
-        VERIFY: '/auth/verify'
+        VERIFY: '/auth/me'
     },
 
     // Products

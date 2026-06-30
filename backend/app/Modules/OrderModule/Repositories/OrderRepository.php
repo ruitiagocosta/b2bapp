@@ -68,9 +68,22 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
     {
         $cacheKey = "order:{$id}:details";
 
-        return \Illuminate\Support\Facades\Cache::remember($cacheKey, $this->cacheTTL / 2, function() use ($id) { // Shorter cache for detailed orders
-            return $this->model->with(['items.product', 'statusHistory.changedByUser', 'customer', 'user'])->find($id);
-        });
+        $cached = \Illuminate\Support\Facades\Cache::get($cacheKey);
+
+        if ($cached instanceof Order) {
+            return $cached;
+        }
+
+        // Stale or corrupt cache entry (e.g. __PHP_Incomplete_Class from a prior deploy) — evict and re-query.
+        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+
+        $order = $this->model->with(['items.product', 'statusHistory.changedByUser', 'customer', 'user'])->find($id);
+
+        if ($order !== null) {
+            \Illuminate\Support\Facades\Cache::put($cacheKey, $order, $this->cacheTTL / 2);
+        }
+
+        return $order;
     }
 
     /**
@@ -311,11 +324,55 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
      * @param int|null $id
      * @return void
      */
+    /**
+     * Update order and replace all items within a transaction.
+     *
+     * @param int $id
+     * @param array $data
+     * @return Order
+     */
+    public function updateWithItems(int $id, array $data): Order
+    {
+        return DB::transaction(function() use ($id, $data) {
+            $order = $this->model->findOrFail($id);
+
+            $updateFields = ['notes' => $data['notes'] ?? $order->notes];
+            if (isset($data['customer_id'])) {
+                $updateFields['customer_id'] = $data['customer_id'];
+            }
+            $order->update($updateFields);
+
+            $order->items()->delete();
+
+            $totalAmount = 0;
+            foreach ($data['items'] as $itemData) {
+                $subtotal = $itemData['quantity'] * $itemData['unit_price'];
+                OrderItem::create([
+                    'order_id'   => $order->id,
+                    'product_id' => $itemData['product_id'],
+                    'quantity'   => $itemData['quantity'],
+                    'unit_price' => $itemData['unit_price'],
+                    'subtotal'   => $subtotal,
+                ]);
+                $totalAmount += $subtotal;
+            }
+
+            $order->total_amount = $totalAmount;
+            $order->save();
+
+            $this->invalidateCache($order->id);
+
+            return $order->fresh();
+        });
+    }
+
     protected function invalidateCache(?int $id = null): void
     {
         parent::invalidateCache($id);
 
         if ($id) {
+            \Illuminate\Support\Facades\Cache::forget("order:{$id}:details");
+
             $order = $this->model->find($id);
             if ($order && $order->order_number) {
                 // Invalidate order number cache
