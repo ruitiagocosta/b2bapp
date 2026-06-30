@@ -1,0 +1,34 @@
+<!-- Orders Page Template -->
+<div class="orders-page">
+    <div class="orders-header">
+        <h1>Orders</h1>
+        <button class="btn-primary" id="create-order-btn">
+            <span class="btn-icon">+</span>
+            Create Order
+        </button>
+    </div>
+
+    <div class="orders-filters">
+        <select id="status-filter" class="filter-select">
+            <option value="">All Statuses</option>
+            <option value="draft">Draft</option>
+            <option value="submitted">Submitted</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="processing">Processing</option>
+            <option value="shipped">Shipped</option>
+            <option value="delivered">Delivered</option>
+            <option value="cancelled">Cancelled</option>
+        </select>
+        <input type="text" id="search-orders" placeholder="Search orders..." class="search-input">
+        <button class="btn-secondary" id="apply-filters">Apply Filters</button>
+        <button class="btn-secondary" id="clear-filters">Clear</button>
+    </div>
+
+    <div class="orders-content">
+        <!-- Orders table will be dynamically loaded -->
+        <div id="orders-table-container">
+            <div class="loading-spinner"></div>
+            <p>Loading orders...</p>
+        </div>
+    </div>
+</div>
